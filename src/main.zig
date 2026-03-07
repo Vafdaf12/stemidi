@@ -4,7 +4,7 @@ const stemidi = @import("stemidi");
 const device = "/dev/snd/midiC3D0";
 
 pub fn main() !void {
-    var fileBuf: [16]u8 = undefined;
+    var fileBuf: [3]u8 = undefined;
     var file = try std.fs.openFileAbsolute(device, .{});
 
     std.debug.print("Opened MIDI device at {s}. Waiting for bytes...\n", .{device});
@@ -16,10 +16,13 @@ pub fn main() !void {
                 if (message_len > 0) {
                     std.debug.print("\x1b[{d}A\x1b[0J", .{message_len});
                 }
-                std.debug.print("\x1b[42;30m STAT \x1b[49;39m 0x{x}\n", .{byte});
+                std.debug.print("\x1b[42;30m STAT \x1b[49;39m 0x{x} {any}\n", .{
+                    byte,
+                    @as(stemidi.Status, @bitCast(byte)),
+                });
                 message_len = 1;
             } else {
-                std.debug.print("\x1b[43;30m DATA \x1b[49;39m 0x{x}\n", .{byte});
+                std.debug.print("\x1b[43;30m DATA \x1b[49;39m 0x{x} {d}\n", .{ byte, byte });
                 message_len += 1;
             }
         }
