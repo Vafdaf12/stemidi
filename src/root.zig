@@ -59,6 +59,7 @@ pub const ControlType = enum(u8) {
 
 const NoteData = packed struct(u16) { velocity: u8, note: u8 };
 const ControlData = packed struct(u16) { value: u8, control: ControlType };
+const PitchBendData = packed struct(u16) { amount: u8, other: u8 };
 
 /// Each message in MIDI starts off with a status byte.
 pub const Status = packed struct(u8) {
@@ -71,10 +72,10 @@ pub const Message = union(MessageType) {
     note_on: NoteData,
     control_change: ControlData,
 
-    poly_key_pressure: void,
-    program_change: void,
-    channel_pressure: void,
-    pitch_bend: void,
+    poly_key_pressure: [2]u8,
+    program_change: [2]u8,
+    channel_pressure: [2]u8,
+    pitch_bend: PitchBendData,
 
     pub fn parse(message: []u8) ?Message {
         const status: Status = @bitCast(message[0]);
@@ -84,10 +85,10 @@ pub const Message = union(MessageType) {
             .note_off => Message{ .note_off = @bitCast(data) },
             .note_on => Message{ .note_on = @bitCast(data) },
             .control_change => Message{ .control_change = @bitCast(data) },
-            .poly_key_pressure => Message{ .poly_key_pressure = {} },
-            .program_change => Message{ .program_change = {} },
-            .channel_pressure => Message{ .channel_pressure = {} },
-            .pitch_bend => Message{ .pitch_bend = {} },
+            .poly_key_pressure => Message{ .poly_key_pressure = @bitCast(data) },
+            .program_change => Message{ .program_change = @bitCast(data) },
+            .channel_pressure => Message{ .channel_pressure = @bitCast(data) },
+            .pitch_bend => Message{ .pitch_bend = @bitCast(data) },
         };
     }
 };

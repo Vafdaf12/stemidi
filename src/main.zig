@@ -8,7 +8,6 @@ pub fn main() !void {
     var file = try std.fs.openFileAbsolute(device, .{});
 
     std.debug.print("Opened MIDI device at {s}. Waiting for bytes...\n", .{device});
-    var message_len: usize = 0;
 
     while (true) {
         const n = try file.read(&fileBuf);
