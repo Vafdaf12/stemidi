@@ -9,6 +9,11 @@ pub fn build(b: *std.Build) void {
         .target = target,
     });
 
+    const chordMod = b.addModule("chords", .{
+        .root_source_file = b.path("src/chords.zig"),
+        .target = target,
+    });
+
     const exe = b.addExecutable(.{
         .name = "stemidi",
         .root_module = b.createModule(.{
@@ -17,6 +22,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "stemidi", .module = mod },
+                .{ .name = "chords", .module = chordMod },
             },
         }),
     });
