@@ -77,7 +77,7 @@ pub const Message = union(MessageType) {
     channel_pressure: [2]u8,
     pitch_bend: PitchBendData,
 
-    pub fn parse(message: []u8) ?Message {
+    pub fn parse(message: []u8) Message {
         const status: Status = @bitCast(message[0]);
         const data = std.mem.readInt(u16, message[1..3], .big);
 

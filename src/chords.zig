@@ -26,7 +26,7 @@ pub const Chord = struct {
     }
 };
 
-const ChordKey = enum(u32) {
+pub const ChordKey = enum(u32) {
     num_mod = 0,
     s_left = 1,
     t_left = 2,

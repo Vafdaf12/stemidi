@@ -13,6 +13,13 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/chords.zig"),
         .target = target,
     });
+    const adapterMod = b.addModule("adapter", .{
+        .root_source_file = b.path("src/adapter.zig"),
+        .target = target,
+        .imports = &.{
+            .{ .name = "chords", .module = chordMod },
+        },
+    });
 
     const exe = b.addExecutable(.{
         .name = "stemidi",
@@ -23,6 +30,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "stemidi", .module = mod },
                 .{ .name = "chords", .module = chordMod },
+                .{ .name = "adapter", .module = adapterMod },
             },
         }),
     });
