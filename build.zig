@@ -4,21 +4,14 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const mod = b.addModule("stemidi", .{
-        .root_source_file = b.path("src/root.zig"),
+    const midiMod = b.addModule("midi", .{
+        .root_source_file = b.path("src/midi.zig"),
         .target = target,
     });
 
-    const chordMod = b.addModule("chords", .{
-        .root_source_file = b.path("src/chords.zig"),
+    const stenoMod = b.addModule("steno", .{
+        .root_source_file = b.path("src/steno.zig"),
         .target = target,
-    });
-    const adapterMod = b.addModule("adapter", .{
-        .root_source_file = b.path("src/adapter.zig"),
-        .target = target,
-        .imports = &.{
-            .{ .name = "chords", .module = chordMod },
-        },
     });
 
     const exe = b.addExecutable(.{
@@ -28,9 +21,8 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "stemidi", .module = mod },
-                .{ .name = "chords", .module = chordMod },
-                .{ .name = "adapter", .module = adapterMod },
+                .{ .name = "midi", .module = midiMod },
+                .{ .name = "steno", .module = stenoMod },
             },
         }),
     });
@@ -49,7 +41,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const mod_tests = b.addTest(.{
-        .root_module = mod,
+        .root_module = stenoMod,
     });
 
     const run_mod_tests = b.addRunArtifact(mod_tests);
