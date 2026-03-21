@@ -1,21 +1,20 @@
 const std = @import("std");
 
-const KeySet = std.bit_set.IntegerBitSet(23);
-
-pub const Chord = struct {
+pub const Stroke = struct {
     state: KeySet,
 
-    pub fn isPressed(self: Chord, key: ChordKey) bool {
-        return self.state.isSet(@intFromEnum(key));
+    pub fn isPressed(self: Stroke, key: Key) bool {
+        return self.state.contains(key);
     }
-    pub fn pressedCount(self: Chord) usize {
+    pub fn pressedCount(self: Stroke) usize {
         return self.state.count();
     }
 
-    pub fn format(self: Chord, writer: *std.io.Writer) !void {
+    pub fn format(self: Stroke, writer: *std.io.Writer) !void {
         const stenoOrder = "#STKPWHRAO*EUFRPBLGTSDZ";
         for (stenoOrder, 0..) |c, i| {
-            if (self.state.isSet(i)) {
+            const value: Key = @enumFromInt(i);
+            if (self.state.contains(value)) {
                 _ = try writer.write("\x1B[42;30m");
             } else {
                 _ = try writer.write("\x1B[49;90m");
@@ -26,7 +25,7 @@ pub const Chord = struct {
     }
 };
 
-pub const ChordKey = enum(u32) {
+pub const Key = enum(u8) {
     num_mod = 0,
     s_left = 1,
     t_left = 2,
@@ -51,6 +50,7 @@ pub const ChordKey = enum(u32) {
     d = 21,
     z = 22,
 };
+const KeySet = std.enums.EnumSet(Key);
 
 pub const ChordEngine = struct {
     accumulator: KeySet,
@@ -64,8 +64,8 @@ pub const ChordEngine = struct {
     }
 
     pub fn format(self: ChordEngine, writer: *std.io.Writer) !void {
-        const acc = Chord{ .state = self.accumulator };
-        const cur = Chord{ .state = self.current_state };
+        const acc = Stroke{ .state = self.accumulator };
+        const cur = Stroke{ .state = self.current_state };
 
         _ = try writer.write("Accumulator: ");
         try acc.format(writer);
@@ -73,14 +73,12 @@ pub const ChordEngine = struct {
         try cur.format(writer);
     }
 
-    pub fn onPress(self: *ChordEngine, key: ChordKey) void {
-        const index = @intFromEnum(key);
-        self.accumulator.set(index);
-        self.current_state.set(index);
+    pub fn onPress(self: *ChordEngine, key: Key) void {
+        self.accumulator.insert(key);
+        self.current_state.insert(key);
     }
-    pub fn onRelease(self: *ChordEngine, key: ChordKey) ?Chord {
-        const index = @intFromEnum(key);
-        self.current_state.unset(index);
+    pub fn onRelease(self: *ChordEngine, key: Key) ?Stroke {
+        self.current_state.remove(key);
         if (self.current_state.count() == 0) {
             const state = self.accumulator;
             self.accumulator = KeySet.initEmpty();
