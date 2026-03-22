@@ -1,7 +1,52 @@
 const std = @import("std");
 
+const stenoOrder = "#STKPWHRAO*EUFRPBLGTSDZ";
+
 pub const Stroke = struct {
     state: KeySet,
+
+    pub const Error = error{ InvalidCharacter, InvalidOrdering };
+
+    pub fn parse(arr: []const u8) Error!Stroke {
+        var state = KeySet.initEmpty();
+        var isRight = false;
+        var lastIndex: ?usize = null;
+        for (arr) |char| {
+            if (char == '-') {
+                isRight = true;
+                continue;
+            }
+
+            const startIndex = if (lastIndex) |v| v + 1 else 0;
+
+            const charIndex = std.mem.indexOfScalarPos(u8, stenoOrder, startIndex, char) orelse {
+                if (std.mem.indexOfScalar(u8, stenoOrder, char) != null) {
+                    return Error.InvalidOrdering;
+                }
+                return Error.InvalidCharacter;
+            };
+
+            var key = std.enums.fromInt(Key, charIndex) orelse unreachable;
+
+            if (std.mem.indexOfScalar(u8, "AO*EU", char) != null) {
+                isRight = true;
+            }
+            if (isRight) {
+                key = switch (key) {
+                    Key.s_left => Key.s_right,
+                    Key.r_left => Key.r_right,
+                    Key.t_left => Key.t_right,
+                    Key.p_left => Key.p_right,
+                    else => key,
+                };
+            }
+
+            state.insert(key);
+            lastIndex = charIndex;
+        }
+
+        return Stroke{ .state = state };
+    }
 
     pub fn isPressed(self: Stroke, key: Key) bool {
         return self.state.contains(key);
@@ -11,7 +56,6 @@ pub const Stroke = struct {
     }
 
     pub fn format(self: Stroke, writer: *std.io.Writer) !void {
-        const stenoOrder = "#STKPWHRAO*EUFRPBLGTSDZ";
         for (stenoOrder, 0..) |c, i| {
             const value: Key = @enumFromInt(i);
             if (self.state.contains(value)) {
@@ -87,6 +131,48 @@ pub const ChordEngine = struct {
         return null;
     }
 };
+
+test "Stroke.parse handles basic single keys" {
+    const Case = struct { input: []const u8, key: Key };
+
+    const cases = [_]Case{
+        // Left-hand side
+        .{ .input = "S-", .key = Key.s_left },
+        .{ .input = "P-", .key = Key.p_left },
+        .{ .input = "R-", .key = Key.r_left },
+        .{ .input = "T-", .key = Key.t_left },
+
+        // Right-hand side
+        .{ .input = "-S", .key = Key.s_right },
+        .{ .input = "-P", .key = Key.p_right },
+        .{ .input = "-R", .key = Key.r_right },
+        .{ .input = "-T", .key = Key.t_right },
+
+        // Vowels
+        .{ .input = "A", .key = Key.a },
+        .{ .input = "O", .key = Key.o },
+        .{ .input = "E", .key = Key.e },
+        .{ .input = "U", .key = Key.u },
+
+        // Normal letters
+        .{ .input = "K", .key = Key.k },
+        .{ .input = "W", .key = Key.w },
+        .{ .input = "H", .key = Key.h },
+        .{ .input = "F", .key = Key.f },
+        .{ .input = "B", .key = Key.b },
+        .{ .input = "L", .key = Key.l },
+        .{ .input = "G", .key = Key.g },
+        .{ .input = "D", .key = Key.d },
+        .{ .input = "Z", .key = Key.z },
+    };
+
+    for (cases) |case| {
+        const stroke: ?Stroke = Stroke.parse(case.input) catch null;
+        try std.testing.expect(stroke != null);
+        try std.testing.expectEqual(stroke.?.pressedCount(), 1);
+        try std.testing.expect(stroke.?.isPressed(case.key));
+    }
+}
 
 test "ChordEngine emits a chord with a single key" {
     var engine = ChordEngine.init();
