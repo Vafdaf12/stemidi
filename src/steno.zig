@@ -2,6 +2,9 @@ const std = @import("std");
 
 const stenoOrder = "#STKPWHRAO*EUFRPBLGTSDZ";
 
+/// Maps a digit to its stenotype key.
+const numberToSteno = [10]usize{ 8, 0, 1, 3, 5, 7, 13, 15, 17, 19 };
+
 pub const Stroke = struct {
     state: KeySet,
 
@@ -19,12 +22,18 @@ pub const Stroke = struct {
 
             const startIndex = if (lastIndex) |v| v + 1 else 0;
 
-            const charIndex = std.mem.indexOfScalarPos(u8, stenoOrder, startIndex, char) orelse {
+            var charIndex: usize = undefined;
+            if (std.ascii.isDigit(char)) {
+                state.insert(Key.num_mod);
+                charIndex = numberToSteno[char - '0'];
+            } else if (std.mem.indexOfScalarPos(u8, stenoOrder, startIndex, char)) |value| {
+                charIndex = value;
+            } else {
                 if (std.mem.indexOfScalar(u8, stenoOrder, char) != null) {
                     return Error.InvalidOrdering;
                 }
                 return Error.InvalidCharacter;
-            };
+            }
 
             var key = std.enums.fromInt(Key, charIndex) orelse unreachable;
 

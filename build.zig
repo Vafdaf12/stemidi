@@ -14,6 +14,14 @@ pub fn build(b: *std.Build) void {
         .target = target,
     });
 
+    const dictMod = b.addModule("dict", .{
+        .root_source_file = b.path("src/dict.zig"),
+        .target = target,
+        .imports = &.{
+            .{ .name = "steno", .module = stenoMod },
+        },
+    });
+
     const exe = b.addExecutable(.{
         .name = "stemidi",
         .root_module = b.createModule(.{
@@ -23,6 +31,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "midi", .module = midiMod },
                 .{ .name = "steno", .module = stenoMod },
+                .{ .name = "dict", .module = dictMod },
             },
         }),
     });

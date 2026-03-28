@@ -2,22 +2,31 @@ const std = @import("std");
 
 const midi = @import("midi");
 const steno = @import("steno");
+const dict = @import("dict");
 
-const device = "/dev/snd/midiC0D0";
+const device = "/dev/snd/midiC3D0";
+const jsonPath = "./assets/main.json";
 
 pub fn main() !void {
-    var fileBuf: [3]u8 = undefined;
-    var file = try std.fs.openFileAbsolute(device, .{});
+    var arena = std.heap.DebugAllocator(.{}).init;
+    defer std.debug.assert(arena.deinit() == .ok);
+    const allocator = arena.allocator();
 
+    std.debug.print("Reading dictionary from {s}.\n", .{jsonPath});
+    var dictionary = try dict.Dictionary.fromJson(jsonPath, allocator);
+    defer dictionary.deinit();
+
+    var midiBuf: [3]u8 = undefined;
+    var midiDevice = try std.fs.openFileAbsolute(device, .{});
     var engine = steno.ChordEngine.init();
     var adapter = MidiAdapter.init(62);
     std.debug.print("Opened MIDI device at {s}. Waiting for bytes...\n", .{device});
 
     while (true) {
-        const n = try file.read(&fileBuf);
+        const n = try midiDevice.read(&midiBuf);
         std.debug.assert(n == 3);
 
-        const data = midi.Message.parse(fileBuf[0..3]);
+        const data = midi.Message.parse(midiBuf[0..3]);
         switch (data) {
             .note_on => |value| {
                 if (adapter.noteToKey(value.note)) |key| {
@@ -27,7 +36,12 @@ pub fn main() !void {
             .note_off => |value| {
                 if (adapter.noteToKey(value.note)) |key| {
                     if (engine.onRelease(key)) |chord| {
-                        std.debug.print("\x1B[0KCHORD: {f}\n", .{chord});
+                        if (chord.pressedCount() == 1 and chord.isPressed(.backspace)) {
+                            std.debug.print("\x1B[1A\x1B[0J", .{});
+                        } else {
+                            const word = dictionary.map.get(chord) orelse "NONE";
+                            std.debug.print("\x1B[0K{f} -> {s}\n", .{ chord, word });
+                        }
                     }
                 }
             },
