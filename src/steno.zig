@@ -130,14 +130,17 @@ pub const ChordEngine = struct {
         self.accumulator.insert(key);
         self.current_state.insert(key);
     }
-    pub fn onRelease(self: *ChordEngine, key: Key) ?Stroke {
+    pub fn onRelease(self: *ChordEngine, key: Key) void {
         self.current_state.remove(key);
-        if (self.current_state.count() == 0) {
-            const state = self.accumulator;
-            self.accumulator = KeySet.initEmpty();
-            return .{ .state = state };
+    }
+
+    pub fn takeChord(self: *ChordEngine) ?Stroke {
+        if (self.current_state.count() != 0) {
+            return null;
         }
-        return null;
+        const state = self.accumulator;
+        self.accumulator = KeySet.initEmpty();
+        return Stroke{ .state = state };
     }
 };
 

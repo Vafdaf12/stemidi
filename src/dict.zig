@@ -1,11 +1,13 @@
 const std = @import("std");
 const steno = @import("steno");
 
+pub const StateId = usize;
+
 const PrefixNode = struct {
     const Self = @This();
 
     value: ?[]const u8 = null,
-    children: std.AutoHashMapUnmanaged(steno.Stroke, usize) = .empty,
+    children: std.AutoHashMapUnmanaged(steno.Stroke, StateId) = .empty,
 
     fn deinit(self: *Self, allocator: std.mem.Allocator) void {
         if (self.value) |v| {
@@ -22,14 +24,14 @@ pub const Dictionary = struct {
     allocator: std.mem.Allocator,
     nodes: NodeList,
 
-    pub fn readStroke(self: Self, stroke: steno.Stroke, state: usize) ?usize {
+    pub fn readStroke(self: Self, stroke: steno.Stroke, state: StateId) ?StateId {
         if (state >= self.nodes.items.len) {
             return null;
         }
         return self.nodes.items[state].children.get(stroke);
     }
 
-    pub fn expandState(self: Self, state: usize) ?[]const u8 {
+    pub fn expandState(self: Self, state: StateId) ?[]const u8 {
         if (state >= self.nodes.items.len) {
             return null;
         }
@@ -62,7 +64,7 @@ pub const Dictionary = struct {
                 if (cur.children.get(stroke)) |next| {
                     cur = &nodes.items[next];
                 } else {
-                    try cur.children.put(alloc, stroke, nodes.items.len);
+                    try cur.children.put(alloc, stroke, @intCast(nodes.items.len));
                     try nodes.append(alloc, .{});
                     cur = &nodes.items[nodes.items.len - 1];
                 }
