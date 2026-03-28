@@ -1,7 +1,7 @@
 const std = @import("std");
 const steno = @import("steno");
 
-pub const StateId = usize;
+pub const StateId = u32;
 
 const PrefixKey = struct { state: StateId, stroke: steno.Stroke };
 
