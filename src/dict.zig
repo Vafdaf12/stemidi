@@ -5,20 +5,6 @@ pub const StateId = u32;
 
 const PrefixKey = struct { state: StateId, stroke: steno.Stroke };
 
-const PrefixNode = struct {
-    const Self = @This();
-
-    value: ?[]const u8 = null,
-    children: std.AutoHashMapUnmanaged(steno.Stroke, StateId) = .empty,
-
-    fn deinit(self: *Self, allocator: std.mem.Allocator) void {
-        if (self.value) |v| {
-            allocator.free(v);
-        }
-        self.children.deinit(allocator);
-    }
-};
-
 pub const Dictionary = struct {
     const Self = @This();
     const StateMap = std.AutoHashMapUnmanaged(PrefixKey, StateId);
