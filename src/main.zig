@@ -12,11 +12,12 @@ pub fn main() !void {
     defer std.debug.assert(arena.deinit() == .ok);
     const allocator = arena.allocator();
 
-    const start = try std.time.Instant.now();
     std.debug.print("Reading dictionary from {s}.\n", .{jsonPath});
-    var dictionary = try dict.Dictionary.fromJson(jsonPath, allocator);
 
+    const start = try std.time.Instant.now();
+    var dictionary = try dict.Dictionary.fromJson(jsonPath, allocator);
     const delta = (try std.time.Instant.now()).since(start);
+
     defer dictionary.deinit();
 
     std.debug.print("Done. Took {d}ms\n", .{delta / 1000 / 1000});
