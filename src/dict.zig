@@ -3,6 +3,8 @@ const steno = @import("steno");
 
 pub const StateId = usize;
 
+const PrefixKey = struct { state: StateId, stroke: steno.Stroke };
+
 const PrefixNode = struct {
     const Self = @This();
 
@@ -19,23 +21,19 @@ const PrefixNode = struct {
 
 pub const Dictionary = struct {
     const Self = @This();
-    const NodeList = std.ArrayListUnmanaged(PrefixNode);
+    const StateMap = std.AutoHashMapUnmanaged(PrefixKey, StateId);
+    const StateValues = std.AutoHashMapUnmanaged(StateId, []const u8);
 
     allocator: std.mem.Allocator,
-    nodes: NodeList,
+    map: StateMap,
+    values: StateValues,
 
     pub fn readStroke(self: Self, stroke: steno.Stroke, state: StateId) ?StateId {
-        if (state >= self.nodes.items.len) {
-            return null;
-        }
-        return self.nodes.items[state].children.get(stroke);
+        return self.map.get(.{ .stroke = stroke, .state = state });
     }
 
     pub fn expandState(self: Self, state: StateId) ?[]const u8 {
-        if (state >= self.nodes.items.len) {
-            return null;
-        }
-        return self.nodes.items[state].value;
+        return self.values.get(state);
     }
 
     pub fn fromJson(path: []const u8, alloc: std.mem.Allocator) !Dictionary {
@@ -47,8 +45,9 @@ pub const Dictionary = struct {
 
         const obj: std.json.ObjectMap = json.value.object;
 
-        var nodes = try NodeList.initCapacity(alloc, obj.count());
-        try nodes.append(alloc, .{});
+        var map = StateMap.empty;
+        var values = StateValues.empty;
+        var state_count: StateId = 1;
 
         for (obj.keys()) |key| {
             const value = obj.get(key).?.string;
@@ -57,20 +56,21 @@ pub const Dictionary = struct {
                 continue;
             }
 
-            var cur: *PrefixNode = &nodes.items[0];
+            var cur: StateId = 0;
             var it = std.mem.splitScalar(u8, key, '/');
             while (it.next()) |part| {
                 const stroke = try steno.Stroke.parse(part);
-                if (cur.children.get(stroke)) |next| {
-                    cur = &nodes.items[next];
+
+                if (map.get(.{ .stroke = stroke, .state = cur })) |next| {
+                    cur = next;
                 } else {
-                    try cur.children.put(alloc, stroke, @intCast(nodes.items.len));
-                    try nodes.append(alloc, .{});
-                    cur = &nodes.items[nodes.items.len - 1];
+                    try map.put(alloc, .{ .state = cur, .stroke = stroke }, state_count);
+                    cur = state_count;
+                    state_count += 1;
                 }
             }
 
-            if (cur.value) |existing| {
+            if (values.get(cur)) |existing| {
                 if (!std.mem.eql(u8, existing, value)) {
                     std.debug.print("CONFLICT on {s}: {s}. Skipped.\n", .{
                         key,
@@ -82,18 +82,19 @@ pub const Dictionary = struct {
 
             const cloned = try alloc.alloc(u8, value.len);
             @memcpy(cloned, value);
-            cur.value = cloned;
+            try values.put(alloc, cur, cloned);
         }
 
-        return Dictionary{ .allocator = alloc, .nodes = nodes };
+        return Dictionary{ .allocator = alloc, .map = map, .values = values };
     }
 
     pub fn deinit(self: *Dictionary) void {
-        for (self.nodes.items) |*node| {
-            node.deinit(self.allocator);
+        self.map.deinit(self.allocator);
+        var it = self.values.valueIterator();
+        while (it.next()) |val| {
+            self.allocator.free(val.*);
         }
-
-        self.nodes.deinit(self.allocator);
+        self.values.deinit(self.allocator);
     }
 
     pub fn format(self: Self, writer: *std.io.Writer) !void {
