@@ -42,40 +42,42 @@ pub fn main() !void {
             .released => |key| engine.onRelease(key),
         }
 
-        var state: dict.StateId = @intCast(stack.getLastOrNull() orelse 0);
+        const state: dict.StateId = @intCast(stack.getLastOrNull() orelse 0);
         if (engine.takeChord()) |chord| {
-            std.debug.print("[{d:0>4}] {f} -> ", .{ state, chord });
-
             const isBackspace = chord.pressedCount() == 1 and chord.isPressed(.backspace);
             if (isBackspace) {
                 _ = stack.pop();
-                state = @intCast(stack.getLastOrNull() orelse 0);
-                std.debug.print("[{d:0>4}]", .{state});
+                std.debug.print(ESC ++ "1F" ++ ESC ++ "0J", .{});
             } else if (dictionary.readStroke(chord, state)) |next| {
-                std.debug.print("[{d:0>4}]", .{next});
+                std.debug.print("[{d}] {f} -> [{d}]", .{ state, chord, next });
+                if (dictionary.expandState(next)) |str| {
+                    std.debug.print(" \"{s}\"\n", .{str});
+                } else {
+                    std.debug.print("\n", .{});
+                }
+
                 try stack.append(allocator, next);
-                state = next;
             } else {
-                std.debug.print("...", .{});
-            } // else if (dictionary.readStroke(chord, 0)) |next| {
-            //     stack.clearRetainingCapacity();
-            //     try stack.append(allocator, next);
-            //     state = next;
-            // }
+                if (dictionary.expandState(state)) |expand| {
+                    std.debug.print(
+                        ESC ++ "{d}F" ++ ESC ++ "0JCOMMIT \"{s}\"\n",
+                        .{ stack.items.len, expand },
+                    );
+                }
 
-            if (dictionary.expandState(state)) |word| {
-                std.debug.print(" \"{s}\"\n", .{word});
-            } else {
-                std.debug.print("\n", .{});
+                stack.clearRetainingCapacity();
+                if (dictionary.readStroke(chord, 0)) |next| {
+                    std.debug.print("[{d}] {f} -> [{d}]", .{ state, chord, next });
+                    if (dictionary.expandState(next)) |str| {
+                        std.debug.print(" \"{s}\"\n", .{str});
+                    } else {
+                        std.debug.print("\n", .{});
+                    }
+                    try stack.append(allocator, next);
+                } else {
+                    std.debug.print("[{d}] {f} -> BAD STROKE\n", .{ 0, chord });
+                }
             }
-
-            // if (!isBackspace) {
-            //     if (dictionary.expandState(state)) |word| {
-            //         std.debug.print("\x1B[0K{f} -> {s}\n", .{ chord, word });
-            //     } else {
-            //         std.debug.print("\x1B[0K{f} -> ...\n", .{chord});
-            //     }
-            // }
         }
         std.debug.print(ESC ++ "0K------\n{f}" ++ ESC ++ "2F", .{engine});
         //std.debug.print("\r------\x1B[0K\n{f}\x1B[2F", .{engine});
