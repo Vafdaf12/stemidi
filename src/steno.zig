@@ -2,7 +2,7 @@ const std = @import("std");
 
 const stenoOrder = "#STKPWHRAO*EUFRPBLGTSDZ";
 
-/// Maps a digit to its stenotype key.
+/// Maps a digit to its stenotype key
 const numberToSteno = [10]usize{ 8, 0, 1, 3, 5, 7, 13, 15, 17, 19 };
 
 pub const Stroke = struct {

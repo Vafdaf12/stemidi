@@ -22,6 +22,15 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const adapterMod = b.addModule("adapter", .{
+        .root_source_file = b.path("src/adapter.zig"),
+        .target = target,
+        .imports = &.{
+            .{ .name = "steno", .module = stenoMod },
+            .{ .name = "midi", .module = midiMod },
+        },
+    });
+
     const exe = b.addExecutable(.{
         .name = "stemidi",
         .root_module = b.createModule(.{
@@ -32,6 +41,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "midi", .module = midiMod },
                 .{ .name = "steno", .module = stenoMod },
                 .{ .name = "dict", .module = dictMod },
+                .{ .name = "adapter", .module = adapterMod },
             },
         }),
     });
