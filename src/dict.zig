@@ -12,8 +12,9 @@ pub const Dictionary = struct {
         defer alloc.free(file);
 
         const json = try std.json.parseFromSlice(std.json.Value, alloc, file, .{});
-        const obj: std.json.ObjectMap = json.value.object;
         defer json.deinit();
+
+        const obj: std.json.ObjectMap = json.value.object;
 
         var mapping = Map.empty;
 
@@ -28,6 +29,12 @@ pub const Dictionary = struct {
             }
 
             const stroke = try steno.Stroke.parse(key);
+            if (mapping.get(stroke)) |existing| {
+                if (!std.mem.eql(u8, existing, value)) {
+                    std.debug.print("CONFLICT for {f}: {s} vs. {s}\n", .{ stroke, existing, value });
+                }
+                continue;
+            }
 
             const cloned = try alloc.alloc(u8, value.len);
             @memcpy(cloned, value);

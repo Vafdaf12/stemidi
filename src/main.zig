@@ -12,43 +12,48 @@ pub fn main() !void {
     defer std.debug.assert(arena.deinit() == .ok);
     const allocator = arena.allocator();
 
+    const start = try std.time.Instant.now();
     std.debug.print("Reading dictionary from {s}.\n", .{jsonPath});
     var dictionary = try dict.Dictionary.fromJson(jsonPath, allocator);
+
+    const delta = (try std.time.Instant.now()).since(start);
     defer dictionary.deinit();
 
-    var midiBuf: [3]u8 = undefined;
-    var midiDevice = try std.fs.openFileAbsolute(device, .{});
-    var engine = steno.ChordEngine.init();
-    var adapter = MidiAdapter.init(62);
-    std.debug.print("Opened MIDI device at {s}. Waiting for bytes...\n", .{device});
+    std.debug.print("Done. Took {d}ms\n", .{delta / 1000 / 1000});
 
-    while (true) {
-        const n = try midiDevice.read(&midiBuf);
-        std.debug.assert(n == 3);
+    // var midiBuf: [3]u8 = undefined;
+    // var midiDevice = try std.fs.openFileAbsolute(device, .{});
+    // var engine = steno.ChordEngine.init();
+    // var adapter = MidiAdapter.init(62);
+    // std.debug.print("Opened MIDI device at {s}. Waiting for bytes...\n", .{device});
 
-        const data = midi.Message.parse(midiBuf[0..3]);
-        switch (data) {
-            .note_on => |value| {
-                if (adapter.noteToKey(value.note)) |key| {
-                    engine.onPress(key);
-                }
-            },
-            .note_off => |value| {
-                if (adapter.noteToKey(value.note)) |key| {
-                    if (engine.onRelease(key)) |chord| {
-                        if (chord.pressedCount() == 1 and chord.isPressed(.backspace)) {
-                            std.debug.print("\x1B[1A\x1B[0J", .{});
-                        } else {
-                            const word = dictionary.map.get(chord) orelse "NONE";
-                            std.debug.print("\x1B[0K{f} -> {s}\n", .{ chord, word });
-                        }
-                    }
-                }
-            },
-            else => {},
-        }
-        std.debug.print("------\x1B[0K\n{f}\x1B[2F", .{engine});
-    }
+    // while (true) {
+    //     const n = try midiDevice.read(&midiBuf);
+    //     std.debug.assert(n == 3);
+
+    //     const data = midi.Message.parse(midiBuf[0..3]);
+    //     switch (data) {
+    //         .note_on => |value| {
+    //             if (adapter.noteToKey(value.note)) |key| {
+    //                 engine.onPress(key);
+    //             }
+    //         },
+    //         .note_off => |value| {
+    //             if (adapter.noteToKey(value.note)) |key| {
+    //                 if (engine.onRelease(key)) |chord| {
+    //                     if (chord.pressedCount() == 1 and chord.isPressed(.backspace)) {
+    //                         std.debug.print("\x1B[1A\x1B[0J", .{});
+    //                     } else {
+    //                         const word = dictionary.map.get(chord) orelse "NONE";
+    //                         std.debug.print("\x1B[0K{f} -> {s}\n", .{ chord, word });
+    //                     }
+    //                 }
+    //             }
+    //         },
+    //         else => {},
+    //     }
+    //     std.debug.print("------\x1B[0K\n{f}\x1B[2F", .{engine});
+    // }
 }
 
 const MidiAdapter = struct {
