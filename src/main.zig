@@ -5,7 +5,6 @@ const steno = @import("steno");
 const dict = @import("dict");
 const adapter = @import("adapter");
 
-const device = "/dev/snd/midiC3D0";
 const jsonPath = "./assets/main.json";
 
 pub fn main() !void {
@@ -23,9 +22,15 @@ pub fn main() !void {
 
     std.debug.print("Done. Took {d}ms\n", .{delta / 1000 / 1000});
 
-    const io = try adapter.MidiAdapter.init(64, "/dev/snd/midiC3D0");
+    //const device_path = "/dev/snd/midiC3D0";
+    //const io = try adapter.MidiAdapter.init(64, "/dev/snd/midiC3D0");
+    const device_path = "/dev/input/event4";
+    const io = try adapter.KeyboardAdapter.init(device_path);
+
+    defer io.deinit();
     var engine = steno.ChordEngine.init();
 
+    std.debug.print("Accepting input events from {s}\n", .{device_path});
     while (true) {
         switch (try io.readEvent()) {
             .pressed => |key| engine.onPress(key),

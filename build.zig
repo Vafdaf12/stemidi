@@ -4,30 +4,42 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const midiMod = b.addModule("midi", .{
+    const debug = b.option(
+        bool,
+        "debug",
+        "Enables a keyboard adapter for running without a MIDI device. (requires libc)",
+    ) orelse false;
+
+    const options = b.addOptions();
+    options.addOption(bool, "debug", debug);
+    const options_mod = options.createModule();
+
+    const midi_mod = b.addModule("midi", .{
         .root_source_file = b.path("src/midi.zig"),
         .target = target,
     });
 
-    const stenoMod = b.addModule("steno", .{
+    const steno_mod = b.addModule("steno", .{
         .root_source_file = b.path("src/steno.zig"),
         .target = target,
     });
 
-    const dictMod = b.addModule("dict", .{
+    const dict_mod = b.addModule("dict", .{
         .root_source_file = b.path("src/dict.zig"),
         .target = target,
         .imports = &.{
-            .{ .name = "steno", .module = stenoMod },
+            .{ .name = "steno", .module = steno_mod },
         },
     });
 
-    const adapterMod = b.addModule("adapter", .{
+    const adapter_mod = b.addModule("adapter", .{
         .root_source_file = b.path("src/adapter.zig"),
         .target = target,
+        .link_libc = debug,
         .imports = &.{
-            .{ .name = "steno", .module = stenoMod },
-            .{ .name = "midi", .module = midiMod },
+            .{ .name = "steno", .module = steno_mod },
+            .{ .name = "midi", .module = midi_mod },
+            .{ .name = "config", .module = options_mod },
         },
     });
 
@@ -38,10 +50,10 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "midi", .module = midiMod },
-                .{ .name = "steno", .module = stenoMod },
-                .{ .name = "dict", .module = dictMod },
-                .{ .name = "adapter", .module = adapterMod },
+                .{ .name = "midi", .module = midi_mod },
+                .{ .name = "steno", .module = steno_mod },
+                .{ .name = "dict", .module = dict_mod },
+                .{ .name = "adapter", .module = adapter_mod },
             },
         }),
     });
@@ -60,7 +72,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const mod_tests = b.addTest(.{
-        .root_module = stenoMod,
+        .root_module = steno_mod,
     });
 
     const run_mod_tests = b.addRunArtifact(mod_tests);
